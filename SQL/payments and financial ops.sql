@@ -1,4 +1,4 @@
--- --------------------------------------------------------(1).	What is the split of payment methods (wallet, card, cash) by transaction count and total amount?
+--  (1).	What is the split of payment methods (wallet, card, cash) by transaction count and total amount?
 select 
 method,
 count(payment_id) as total_transactions,
@@ -8,7 +8,7 @@ from payments
 where status = "success"
 group by method; 
 
--- -----------------------------------------------------(2).	What is the payment failure rate per payment method? Which method fails most often?
+--  (2).	What is the payment failure rate per payment method? Which method fails most often?
 select 
 method,
 count(payment_id) as total_transactions,
@@ -19,7 +19,7 @@ where status = "failed" or "refunded"
 group by method; 
  
 
--- ---------------------------------------------------(3).	Do riders who pay by wallet take more trips on average than those who pay by cash?
+--  (3).	Do riders who pay by wallet take more trips on average than those who pay by cash?
 
 SELECT
     p.method,
@@ -33,7 +33,7 @@ GROUP BY p.method
 ORDER BY avg_trips_per_rider DESC;
 
 
--- -----------------------------------------------------------(4).	What is the average time between trip completion and payment (completed_at to paid_at)?
+--  (4).	What is the average time between trip completion and payment (completed_at to paid_at)?
 select 
 round(avg(timestampdiff(hour,started_at, completed_at)),2) as "average trip duration (hour)",
 round(avg(timestampdiff(minute, t.completed_at, p.paid_at)),2) as "avg_time_between_payment&_trip_completion (minutes)",

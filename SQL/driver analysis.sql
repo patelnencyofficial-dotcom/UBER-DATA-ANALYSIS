@@ -32,7 +32,7 @@ SELECT
             2) AS percentage
 FROM
     drivers
-GROUP BY rating_bucket
+GROUP BY rating_bucket;
 
 
 --  ------------------------------------------------(3)  Do higher-rated drivers earn more per trip on average? Compare avg fare by driver rating bucket
@@ -63,7 +63,7 @@ FROM
 WHERE
     t.status = 'completed'
 GROUP BY rating_bucket
-ORDER BY MIN(d.rating)
+ORDER BY MIN(d.rating);
 
 
 -- -------------------------------------------------(4)	What percentage of drivers are currently active (is_active = 1) vs inactive?-----------------------------
@@ -80,7 +80,7 @@ SELECT
             2) AS percentage
 FROM
     drivers
-GROUP BY active_status
+GROUP BY active_status;
 
 
 -- ----------------------------(5)  Which vehicle make and model is most common among drivers, and do vehicle types affect trip distance or fare?--------------------------
@@ -102,7 +102,7 @@ WHERE
     t.status = 'completed'
         AND t.distance_km > 0
 GROUP BY d.vehicle_make , d.vehicle_model
-ORDER BY avg_fare DESC
+ORDER BY avg_fare DESC;
 
 
 -- ----------------------------------------(6).	How many trips does the average driver complete per month? What is the range (min–max)?-------------------------------------

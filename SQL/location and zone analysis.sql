@@ -1,4 +1,4 @@
--- -----------------------------------------------------(1).	Which pickup zones generate the most trips and the most total revenue?-----------------------------------
+--  (1).	Which pickup zones generate the most trips and the most total revenue?-----------------------------------
 select 
 l.zone_name,
 count(t.trip_id) as total_trips,
@@ -14,7 +14,7 @@ where t.status = "completed"
 group by zone_name;
 
 
--- -------------------------------------------------(2).	Do trips from commercial zones have a higher average fare than residential or airport zones?
+--  (2).	Do trips from commercial zones have a higher average fare than residential or airport zones?
 select 
 l.zone_type,
 count(t.trip_id) as total_trips,
@@ -29,7 +29,7 @@ where t.status = "completed"
 group by zone_type;
 
 
---  ------------------------------------------------(3).	What are the top 10 most common pickup-to-dropoff zone pairs (trip corridors)?--------------------------
+--   (3).	What are the top 10 most common pickup-to-dropoff zone pairs (trip corridors)?--------------------------
 SELECT 
     lp.zone_name                        AS pickup_zone,
     ld.zone_name                        AS dropoff_zone,
@@ -47,7 +47,7 @@ ORDER BY total_trips DESC
 LIMIT 10; 
 
 
--- ----------------------------------------------(4).	Which dropoff zones have the longest average trip distance — indicating they are far from city centers?
+--  (4).	Which dropoff zones have the longest average trip distance — indicating they are far from city centers?
  SELECT 
     l.zone_name                             AS dropoff_zone,
     l.zone_type,
@@ -66,7 +66,7 @@ GROUP BY l.zone_name, l.zone_type
 ORDER BY distance_rank
 LIMIT 10;
 
--- -----------------------------------------------------------(5).	Which zones have the highest cancellation rate for trips originating there?
+-- (5).	Which zones have the highest cancellation rate for trips originating there?
 SELECT 
     l.zone_name,
     l.zone_type,

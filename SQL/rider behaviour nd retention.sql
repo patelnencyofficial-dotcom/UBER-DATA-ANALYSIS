@@ -1,4 +1,4 @@
--- -------------------------------------(1)------Who are the top 10 riders by total spend (lifetime value) and total trips taken?
+--  (1)------Who are the top 10 riders by total spend (lifetime value) and total trips taken?
 SELECT 
     r.rider_id AS riders,
     ROUND(SUM(t.total_fare), 2) AS total_spend,
@@ -13,7 +13,7 @@ GROUP BY r.rider_id
 ORDER BY total_spend DESC
 LIMIT 10;
  
---  ------------------------------(2).	Segment riders into 3 groups — low (1–5 trips), medium (6–20 trips), high (20+ trips). What % of revenue does each contribute?
+--  (2).	Segment riders into 3 groups — low (1–5 trips), medium (6–20 trips), high (20+ trips). What % of revenue does each contribute?
 with trip_groups as (
 select 
 r.rider_id,
@@ -39,7 +39,7 @@ group by segment ;
  
  
 
--- ------------------------------------------------(3) What is the distribution of rider ratings? How many riders have a rating below 4.0?
+--  (3) What is the distribution of rider ratings? How many riders have a rating below 4.0?
 SELECT 
     CASE
         WHEN rating BETWEEN 1.0 AND 1.5 THEN '1.0 - 1.5'
@@ -60,8 +60,8 @@ SELECT
 FROM
     riders
 GROUP BY rating_bucket
-ORDER BY MIN(rating)
--- ---------------------(below 4.0 rated riders )  50 percent----------------
+ORDER BY MIN(rating);
+--  (below 4.0 rated riders )  50 percent 
 
 
 SELECT
@@ -76,20 +76,39 @@ AND rating IS NOT NULL;
 
 
 
--- --------------------------------------------(4).	How many new riders joined each month — what does the rider acquisition trend look like?-------------
+--  (4).	How many new riders joined each month — what does the rider acquisition trend look like? 
+ 
+SELECT
+    DATE_FORMAT(created_at, "%Y-%m") AS months,
+    COUNT(DISTINCT rider_id) AS New_riders,
 
-select
-date_format(created_at, "%-%m")                   as months,
-count(distinct rider_id)                           as New_riders,
-lag(count(distinct rider_id)) over (order by date_format(created_at, "%y-%m"))                                      as previous_month_riders,
-round(count(distinct rider_id) -  lag(count(distinct rider_id)) over (order by date_format(created_at, "%y-%m")))   as mom_change,
-(count(distinct rider_id) -  lag(count(distinct rider_id)) over (order by date_format(created_at, "%y-%m")) )    * 100 / 
-(lag(count(distinct rider_id)) over (order by date_format(created_at, "%y-%m")))                                    as pct_change,
+    LAG(COUNT(DISTINCT rider_id)) OVER (
+        ORDER BY DATE_FORMAT(created_at, "%Y-%m")
+    ) AS previous_month_riders,
 
-sum(count(rider_id)) over(order by date_format(created_at, "%y-%m")) as cummilative_riders
-from riders
-group by date_format(created_at, "%y-%m");
+    ROUND(
+        COUNT(DISTINCT rider_id) -
+        LAG(COUNT(DISTINCT rider_id)) OVER (
+            ORDER BY DATE_FORMAT(created_at, "%Y-%m")
+        )
+    ) AS mom_change,
 
+    (
+        COUNT(DISTINCT rider_id) -
+        LAG(COUNT(DISTINCT rider_id)) OVER (
+            ORDER BY DATE_FORMAT(created_at, "%Y-%m")
+        )
+    ) * 100 /
+    LAG(COUNT(DISTINCT rider_id)) OVER (
+        ORDER BY DATE_FORMAT(created_at, "%Y-%m")
+    ) AS pct_change,
+
+    SUM(COUNT(rider_id)) OVER (
+        ORDER BY DATE_FORMAT(created_at, "%Y-%m")
+    ) AS cummilative_riders
+
+FROM riders
+GROUP BY DATE_FORMAT(created_at, "%Y-%m");
 
 
 
@@ -138,16 +157,16 @@ SELECT
 FROM first_second_trips
 WHERE second_trip IS NOT NULL;
 
--- (((((((((((((((((((------------------GROUP BY collapses many rows into one.
---                                      -CASE WHEN leaves one real value and the rest are NULLs.
---                                      -MAX() just picks the real value and ignores the NULLs.
+#-- (((((((((((((((((((------------------GROUP BY collapses many rows into one.
+#--                                      -CASE WHEN leaves one real value and the rest are NULLs.
+#--                                      -MAX() just picks the real value and ignores the NULLs.
 
 
 
 
 
 
--- ---------------------------------------------(6).	Which cities have the highest average rider spend per trip?-------------------------------------------
+--  (6).	Which cities have the highest average rider spend per trip? 
 select 
 city,
 count(t.trip_id) as total_trips,

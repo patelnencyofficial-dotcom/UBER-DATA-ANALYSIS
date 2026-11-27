@@ -1,4 +1,4 @@
--- -----------------------------------------------------(1)What is the total revenue, average fare per trip, and revenue per km?-----------------------------
+--  (1)What is the total revenue, average fare per trip, and revenue per km?-----------------------------
 SELECT 
     ROUND(SUM(total_fare), 2) AS total_revenue,
     ROUND(SUM(distance_km), 2) AS total_distance,
@@ -10,10 +10,9 @@ FROM
 WHERE
     status = 'completed'
         AND total_fare IS NOT NULL
-        AND distance_km IS NOT NULL
-;
+        AND distance_km IS NOT NULL;
 
--- -----------------------------------------(2)    How does total revenue and average fare change month over month?---------------------------------------
+--  (2)    How does total revenue and average fare change month over month? 
 SELECT 
     DATE_FORMAT(started_at, '%Y-%m')         AS month,
     ROUND(SUM(total_fare), 2)                AS monthly_revenue,
@@ -33,7 +32,7 @@ AND started_at IS NOT NULL
 GROUP BY DATE_FORMAT(started_at, '%Y-%m')
 ORDER BY month;
 
--- ------------------------------------------(3) does average fare and trip count differ between No Surge, Low Surge (1–1.5x), and High Surge (>1.5x) tiers?
+--  (3) does average fare and trip count differ between No Surge, Low Surge (1–1.5x), and High Surge (>1.5x) tiers?
 SELECT 
     CASE
         WHEN surge_multiplier = 1 THEN 'No surge'
@@ -60,11 +59,11 @@ GROUP BY CASE
     WHEN surge_multiplier BETWEEN 1 AND 1.5 THEN 'Low surge (1.0-1.5x)'
     ELSE 'High surge (1.5x+)'
 END
-ORDER BY MIN(surge_multiplier)
+ORDER BY MIN(surge_multiplier);
 
 
 
--- --------------------------------------- (4)What is the fare distribution — create 5 buckets (e.g. under $10, $10–25, $25–50, $50–100, over $100)?
+--  (4)What is the fare distribution — create 5 buckets (e.g. under $10, $10–25, $25–50, $50–100, over $100)?
 SELECT 
     CASE
         WHEN total_fare < 10 THEN 'under $10'
@@ -101,9 +100,9 @@ GROUP BY CASE
     WHEN total_fare BETWEEN 50 AND 100 THEN '$50-100'
     ELSE 'over $100'
 END
-ORDER BY MIN(total_fare)
+ORDER BY MIN(total_fare);
 
--- ----------------------------------------------------(5) Which hours of the day generate the highest total revenue (8)vs highest average fare(19)?  
+--  (5) Which hours of the day generate the highest total revenue (8)vs highest average fare(19)?  
 select 
 hour(started_at) as hour,
 count(*) as total_trips,
@@ -117,7 +116,7 @@ group by hour(started_at)
 order by hour;
 
 
--- ---------------------------------------(6)What percentage of total revenue comes from the top 10% of trips by fare?
+--  (6)What percentage of total revenue comes from the top 10% of trips by fare?
  WITH trip_buckets AS (
     SELECT 
         trip_id,
@@ -139,7 +138,7 @@ FROM trip_buckets;
 
 
 
--- 	---------------------------------------------------(7)What is the revenue lost from cancelled trips (using base_fare of cancelled trips)?
+-- 	 (7)What is the revenue lost from cancelled trips (using base_fare of cancelled trips)?
 
 SELECT 
     COUNT(*) AS total_cancelled_trips,

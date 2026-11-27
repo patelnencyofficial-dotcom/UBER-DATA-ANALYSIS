@@ -1,12 +1,12 @@
--- ---------------------------------------------------------(1).	What is the overall cancellation rate, and what percentage are cancelled by driver vs rider?
- -- Overall cancellation rate
+--  (1).	What is the overall cancellation rate, and what percentage are cancelled by driver vs rider? 
+-- Overall cancellation rate
 SELECT
     COUNT(c.cancel_id)                          AS total_cancellations,
     ROUND(COUNT(c.cancel_id) * 100.0 /
         (SELECT COUNT(*) FROM trips), 2)        AS overall_cancel_rate_pct
 FROM cancellations AS c;
 
--- By driver vs rider
+-- cancellation rate By driver vs rider
 SELECT
     c.cancelled_by,
     COUNT(c.cancel_id)                          AS cancelled_trips,
@@ -17,7 +17,7 @@ GROUP BY c.cancelled_by
 ORDER BY cancelled_trips DESC;
  
 
--- ------------------------------------------------------------(2). 	What are the top 5 cancellation reasons, separately for drivers and riders?
+-- (2). 	What are the top 5 cancellation reasons, separately for drivers and riders?
  WITH ranked_reasons AS (
     SELECT
         CASE WHEN cancelled_by = 'rider' 
@@ -43,7 +43,7 @@ WHERE reason_rank <= 5
 ORDER BY cancelled_by, reason_rank;
 
 
--- ---------------------(3).	Do drivers with lower ratings cancel more frequently? Compare cancellation rate by driver rating bucket.
+--  (3).	Do drivers with lower ratings cancel more frequently? Compare cancellation rate by driver rating bucket.
  SELECT 
     CASE
         WHEN d.rating BETWEEN 1.0 AND 3 THEN 'Low Rated'
@@ -66,7 +66,7 @@ GROUP BY rating_bucket
 ORDER BY cancellation_rate_pct DESC;
 
 
--- 4.	At what time of day do cancellations peak — are late-night cancellations higher than daytime?
+-- (4.)	At what time of day do cancellations peak — are late-night cancellations higher than daytime?
 
 select
 hour(cancelled_at) as hour,
@@ -80,7 +80,7 @@ ORDER BY hour_rank;
 
 
 
--- 5.	Which riders have cancelled more than 3 trips — identify repeat cancellers?
+-- (5).	Which riders have cancelled more than 3 trips — identify repeat cancellers?
 
  SELECT
     r.rider_id,

@@ -1,4 +1,4 @@
--- ------------------------------------------------(1).	What is the average review rating given by riders to drivers, and by drivers to riders?
+--  (1).	What is the average review rating given by riders to drivers, and by drivers to riders?
 SELECT
     CASE 
         WHEN u.is_driver = 0 THEN 'Rider -->  Driver'
@@ -12,7 +12,7 @@ GROUP BY u.is_driver;
  
 
 
--- --------------------------------------------(2).	Which drivers have the lowest average review scores (from riders) across at least 5 reviews?
+--  (2).	Which drivers have the lowest average review scores (from riders) across at least 5 reviews?
 
 SELECT
     d.driver_id,
@@ -32,7 +32,7 @@ HAVING COUNT(rv.review_id) >= 5       -- at least 5 reviews
 ORDER BY avg_rating ASC;
  
  
---  ----------------------------------------------(3).	Is there a relationship between trip fare and review rating — do expensive trips get better reviews?
+--  (3).	Is there a relationship between trip fare and review rating — do expensive trips get better reviews?
 select 
 min(total_fare/distance_km),
 max(total_fare/distance_km),
@@ -66,7 +66,7 @@ ORDER BY fare_bucket;
 
 
 
--- --------------------------------------------(4).	What percentage of completed trips result in a review being left — what is the review submission rate?
+--  (4).	What percentage of completed trips result in a review being left — what is the review submission rate?
 SELECT
     COUNT(DISTINCT t.trip_id)                        AS completed_trips,
     COUNT(DISTINCT r.trip_id)                        AS trips_with_review,

@@ -1,4 +1,4 @@
--- -------------------------------(1)   What is the total number of trips and what percentage are completed vs cancelled vs other statuses?
+--  (1)   What is the total number of trips and what percentage are completed vs cancelled vs other statuses?
 SELECT 
     status AS trip_status,
     COUNT(*) AS total_trips,
@@ -11,7 +11,7 @@ FROM
     trips
 GROUP BY status;
  
--- ----------------------------------(2)           What is the average, minimum, maximum, and standard deviation of trip distance (km)?
+-- (2)           What is the average, minimum, maximum, and standard deviation of trip distance (km)?
 
 SELECT 
     ROUND(AVG(distance_km), 2) AS 'average trip distance(KM)',
@@ -24,7 +24,7 @@ WHERE
     status = 'completed'
         AND distance_km IS NOT NULL;
 
--- -----------------------------------------------(3)   What is the average, minimum, and maximum trip duration in minutes?
+--  (3)   What is the average, minimum, and maximum trip duration in minutes?
 SELECT 
     ROUND(AVG(duration_mins), 2) AS 'average trip duration(mins)',
     ROUND(MIN(duration_mins), 2) AS 'shortest trip duration(mins)',
@@ -36,7 +36,7 @@ WHERE
     status = 'completed'
         AND duration_mins IS NOT NULL;
 
--- ------------------------------------------(4)  What is the average wait time (time from requested_at to started_at) per trip?
+--  (4)  What is the average wait time (time from requested_at to started_at) per trip?
 
 SELECT 
     ROUND(AVG(TIMESTAMPDIFF(MINUTE,
@@ -50,7 +50,7 @@ WHERE
         AND started_at IS NOT NULL;
  
 
--- -----------------------------------------(5)  How many trips happen each hour of the day? Which 3 hours have the highest volume?
+-- (5)  How many trips happen each hour of the day? Which 3 hours have the highest volume?
 
 select 
 hour(started_at) as hours,
@@ -64,7 +64,7 @@ order by count(*) desc;
 
  
 
--- -------------------------------------------------------(6) does trip volume differ by day of the week (Monday through Sunday)?
+--  -(6) does trip volume differ by day of the week (Monday through Sunday)?
 
 SELECT 
     DAYNAME(started_at) AS day_of_week,
@@ -83,7 +83,7 @@ WHERE
 GROUP BY DAYNAME(started_at) , DAYOFWEEK(started_at)
 ORDER BY DAYOFWEEK(started_at);
 
--- ---------------------------------------------------(7)  How has monthly trip volume trended over time — is it growing, declining, or flat?
+--  (7)  How has monthly trip volume trended over time — is it growing, declining, or flat?
 select 
 date_format(started_at, "%y-%m") as months ,
 count(*) as total_trips ,
@@ -95,8 +95,8 @@ group by date_format(started_at, "%y-%m");
 
 
 
--- ------------------------------------------------(8)What proportion of trips use surge pricing (surge_multiplier > 1), and what is the average surge level?
--- ------------------------------(Surge is Uber's primary revenue lever. High surge usage means high demand but can also mean rider dissatisfaction.)
+--  (8)What proportion of trips use surge pricing (surge_multiplier > 1), and what is the average surge level?
+--  (Surge is Uber's primary revenue lever. High surge usage means high demand but can also mean rider dissatisfaction.)
 
 SELECT 
     COUNT(CASE
@@ -113,7 +113,7 @@ SELECT
 FROM
     trips
 WHERE
-    status = 'completed'
+    status = 'completed';
 
 
 
