@@ -3,14 +3,21 @@
 # ============================================================
 
 import sqlite3
+import os
+from pathlib import Path
 import pandas as pd
 import numpy as np
 
 # ============================================================
 # STEP 1 — CONNECT TO DATABASE & LOAD ALL 8 TABLES
 # ============================================================
-#  FILL IN YOUR PATH BELOW (use r"..." to avoid backslash errors)
-conn = sqlite3.connect(r"C:\Users\vrutupatel\OneDrive\Desktop\uber project\UBER-DATA-ANALYSIS\DATA\uber_data.db3")
+# Project structure: project folder contains Python/, DATA/, and Images/
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = PROJECT_DIR / "DATA"
+IMAGES_PATH = PROJECT_DIR / "Images"
+DB_PATH = DATA_PATH / "uber_data.db3"
+
+conn = sqlite3.connect(DB_PATH)
 
 # Load all 8 tables
 trips         = pd.read_sql("SELECT * FROM trips",         conn)
@@ -21,6 +28,32 @@ locations     = pd.read_sql("SELECT * FROM locations",     conn)
 payments      = pd.read_sql("SELECT * FROM payments",      conn)
 reviews       = pd.read_sql("SELECT * FROM reviews",       conn)
 cancels       = pd.read_sql("SELECT * FROM cancellations", conn)
+
+# Normalize cancellation reason labels so capitalization, punctuation,
+# and extra spaces do not create separate categories.
+cancels['reason_clean'] = (
+    cancels['reason']
+    .astype('string')
+    .str.strip()
+    .str.lower()
+    .str.replace(r'[^\w\s]', '', regex=True)
+    .str.replace(r'\s+', ' ', regex=True)
+)
+
+# Add any meaning-equivalent labels here after checking
+# cancels['reason'].value_counts().index.
+# Keys and values should be normalized lowercase labels.
+reason_aliases = {
+    'waited too long': 'too long wait',
+}
+cancels['reason_clean'] = cancels['reason_clean'].replace(reason_aliases)
+
+# Confirmed dataset check: 546 rider cancellations are labelled "too long wait".
+rider_wait_count = cancels.loc[
+    (cancels['cancelled_by'].astype('string').str.strip().str.lower() == 'rider')
+    & (cancels['reason_clean'] == 'too long wait')
+].shape[0]
+print(f"\nRider cancellations for 'too long wait': {rider_wait_count:,} (expected: 546)")
 
 print(" All 8 tables loaded successfully!")
 print(f"   Trips     : {len(trips):,} rows")
@@ -183,8 +216,9 @@ print(f"   In-progress    : {len(trips[trips['status'] == 'in_progress']):,}")
 # ============================================================
 # STEP 12 — SAVE CLEANED DATA TO CSV
 # ============================================================
-# FILL IN YOUR SAVE PATH BELOW
-completed.to_csv(r"C:\Users\vrutupatel\OneDrive\Desktop\uber project\UBER-DATA-ANALYSIS\NOTEBOOKS\trips_clean.csv", index=False)
+# Save cleaned data in the project's DATA folder
+DATA_PATH.mkdir(parents=True, exist_ok=True)
+completed.to_csv(os.path.join(DATA_PATH, "trips_clean.csv"), index=False)
 
 print(f"\ntrips_clean.csv saved successfully!")
 print(f"   Rows saved: {len(completed):,}")
@@ -193,6 +227,9 @@ print(f"\n{'='*60}")
 print("PHASE 1 COMPLETE")
 print("All 8 tables loaded, cleaned, and ready for analysis.")
 print(f"{'='*60}")
+
+# All source tables are now loaded into DataFrames; close the SQLite connection.
+conn.close()
 
 
 
@@ -212,17 +249,30 @@ print(f"{'='*60}")
 # This file assumes: completed, trips, cancels are already loaded
 
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 import seaborn as sns
 import pandas as pd
 import numpy as np
 
-# FILL IN YOUR IMAGES FOLDER PATH
-IMAGES_PATH = r"C:\Users\vrutupatel\OneDrive\Desktop\uber project\UBER-DATA-ANALYSIS\images"
+# Images folder and combined PDF output
+IMAGES_PATH = PROJECT_DIR / "Images"
+os.makedirs(IMAGES_PATH, exist_ok=True)
 
-# Helper: save chart
+PDF_PATH = os.path.join(IMAGES_PATH, "Uber_Analysis_Charts.pdf")
+pdf = PdfPages(PDF_PATH)
+
+# Helper: save each chart as a PNG and add it as a page to the combined PDF
 def save(filename):
-    plt.savefig(f"{IMAGES_PATH}\\{filename}", dpi=150, bbox_inches='tight')
-    print(f"    Saved: {filename}")
+    chart_path = os.path.join(IMAGES_PATH, filename)
+    current_figure = plt.gcf()
+
+    # Keep individual chart image files
+    current_figure.savefig(chart_path, dpi=150, bbox_inches='tight')
+
+    # Also add the same chart to the combined PDF
+    pdf.savefig(current_figure, bbox_inches='tight')
+
+    print(f"    Saved image and added to PDF: {filename}")
 
 # ============================================================
 # Q1 — CORE FINANCIAL KPIs
@@ -272,7 +322,7 @@ ax2.plot(monthly['month'], monthly['trip_count'],
 ax2.set_ylabel('Trip Count', color='coral', fontsize=11)
 ax2.tick_params(axis='y', labelcolor='coral')
 
-plt.title('Monthly Revenue & Trip Count Trend (2019–2024)', fontsize=14, fontweight='bold', pad=15)
+plt.title('Monthly Revenue & Trip Count Trend (Jan 2022 – Jun 2024)', fontsize=14, fontweight='bold', pad=15)
 lines1, labels1 = ax1.get_legend_handles_labels()
 lines2, labels2 = ax2.get_legend_handles_labels()
 ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper left')
@@ -449,7 +499,7 @@ print(f"   Cancellation rate        : {cancellation_rate}%")
 print(f"   Estimated revenue lost   : ${revenue_lost:,.2f}")
 
 # Cancellation reasons breakdown (using cancels table)
-cancel_reasons = cancels['reason'].value_counts().head(5)
+cancel_reasons = cancels['reason_clean'].value_counts().head(5)
 print(f"\n   Top 5 cancellation reasons:")
 print(cancel_reasons)
 
@@ -830,8 +880,8 @@ rider_trip_counts = (
 
 rider_trip_counts['segment'] = pd.cut(
     rider_trip_counts['trip_count'],
-    bins=[0, 5, 20, 99999],
-    labels=['Low (1-5)', 'Medium (6-20)', 'High (20+)'],
+    bins=[0, 5, 19, 99999],
+    labels=['Low (1-5)', 'Medium (6-19)', 'High (20+)'],
     include_lowest=True
 )
 
@@ -983,10 +1033,11 @@ print(f"Median gap (days)          : {median_gap}")
 print("\nQ6 -- AVG SPEND PER TRIP BY CITY")
 print("-"*40)
 
-trips_city = completed.merge(riders, on='rider_id', how='left')
-trips_city = trips_city.merge(
-    users[['user_id', 'city']],
-    on='user_id',
+# Attribute each completed trip to the city of its pickup location
+trips_city = completed.merge(
+    locations[['location_id', 'city']],
+    left_on='pickup_location_id',
+    right_on='location_id',
     how='left'
 )
 
@@ -1299,12 +1350,12 @@ print("\nQ2 -- TOP 5 CANCELLATION REASONS")
 print("-"*40)
 
 driver_reasons = (
-    cancels[cancels['cancelled_by'] == 'driver']['reason']
+    cancels[cancels['cancelled_by'] == 'driver']['reason_clean']
     .value_counts()
     .head(5)
 )
 rider_reasons = (
-    cancels[cancels['cancelled_by'] == 'rider']['reason']
+    cancels[cancels['cancelled_by'] == 'rider']['reason_clean']
     .value_counts()
     .head(5)
 )
@@ -1794,35 +1845,31 @@ plt.close()
 print("\nQ4 -- REVIEW SUBMISSION RATE")
 print("-"*40)
 
-overall_rate = round(len(reviews) / len(completed) * 100, 1)
+# A trip counts as reviewed if at least one review record exists for it.
+reviewed_trip_ids = reviews['trip_id'].dropna().unique()
+
+overall_rate = round(
+    completed['trip_id'].isin(reviewed_trip_ids).mean() * 100,
+    1
+)
 print(f"Overall review submission rate : {overall_rate}%")
 print(f"Completed trips                : {len(completed):,}")
-print(f"Reviews submitted              : {len(reviews):,}")
+print(f"Trips with at least one review : {completed['trip_id'].isin(reviewed_trip_ids).sum():,}")
 
-# Monthly review submission rate
-reviews['reviewed_at'] = pd.to_datetime(reviews['reviewed_at'])
-reviews['review_month'] = reviews['reviewed_at'].dt.to_period('M').astype(str)
+# Monthly review rate: share of completed trips in each trip month
+# that received at least one review (not reviews submitted that month).
+completed_review_flag = completed[['trip_id', 'month']].copy()
+completed_review_flag['has_review'] = completed_review_flag['trip_id'].isin(reviewed_trip_ids)
 
-monthly_reviews = (
-    reviews
-    .groupby('review_month')['review_id']
-    .count()
+review_rate_monthly = (
+    completed_review_flag
+    .groupby('month')['has_review']
+    .mean()
+    .mul(100)
+    .round(1)
     .reset_index()
-    .rename(columns={'review_id': 'review_count'})
+    .rename(columns={'month': 'review_month', 'has_review': 'rate'})
 )
-
-monthly_trips = (
-    completed
-    .groupby('month')['trip_id']
-    .count()
-    .reset_index()
-    .rename(columns={'trip_id': 'trip_count', 'month': 'review_month'})
-)
-
-review_rate_monthly = monthly_reviews.merge(monthly_trips, on='review_month', how='inner')
-review_rate_monthly['rate'] = (
-    review_rate_monthly['review_count'] / review_rate_monthly['trip_count'] * 100
-).round(1)
 
 # Chart 4 -- Review submission rate by month
 plt.figure(figsize=(14, 5))
@@ -2059,8 +2106,7 @@ print("\nStep 1 -- Loading trips_clean.csv")
 print("-"*40)
 
 # Load from the CSV saved in Phase 1
-# FILL IN YOUR PATH if needed -- same as CSV_PATH at the top
-df_ml = pd.read_csv("C:\\Users\\vrutupatel\\OneDrive\\Desktop\\uber project\\UBER-DATA-ANALYSIS\\DATA\\trips_clean.csv")
+df_ml = pd.read_csv(DATA_PATH / "trips_clean.csv")
 print(f"Rows loaded : {len(df_ml):,}")
 print(f"Columns     : {list(df_ml.columns)}")
 
@@ -2268,16 +2314,23 @@ which is one of the top reasons riders cancel or leave bad reviews.
 #  Export all tables to CSV for Power BI
 import os
 
-PROCESSED = r"C:\Users\vrutupatel\OneDrive\Desktop\uber project\UBER-DATA-ANALYSIS\DATA"
-os.makedirs(PROCESSED, exist_ok=True)
+PROCESSED = DATA_PATH
+PROCESSED.mkdir(parents=True, exist_ok=True)
 
-completed.to_csv(f"{PROCESSED}\\trips_clean.csv",     index=False)
-drivers.to_csv(  f"{PROCESSED}\\drivers.csv",          index=False)
-riders.to_csv(   f"{PROCESSED}\\riders.csv",           index=False)
-users.to_csv(    f"{PROCESSED}\\users.csv",             index=False)
-locations.to_csv(f"{PROCESSED}\\locations.csv",        index=False)
-payments.to_csv( f"{PROCESSED}\\payments.csv",          index=False)
-reviews.to_csv(  f"{PROCESSED}\\reviews.csv",           index=False)
-cancels.to_csv(  f"{PROCESSED}\\cancellations.csv",    index=False)
+completed.to_csv(PROCESSED / "trips_clean.csv", index=False)
+drivers.to_csv(PROCESSED / "drivers.csv", index=False)
+riders.to_csv(PROCESSED / "riders.csv", index=False)
+users.to_csv(PROCESSED / "users.csv", index=False)
+locations.to_csv(PROCESSED / "locations.csv", index=False)
+payments.to_csv(PROCESSED / "payments.csv", index=False)
+reviews.to_csv(PROCESSED / "reviews.csv", index=False)
+cancels.to_csv(PROCESSED / "cancellations.csv", index=False)
 
 print("All 8 CSVs exported successfully!")
+
+# ============================================================
+# FINALIZE COMBINED CHART PDF
+# ============================================================
+pdf.close()
+print("\nAll charts have been combined into one PDF:")
+print(PDF_PATH)

@@ -17,31 +17,35 @@ GROUP BY c.cancelled_by
 ORDER BY cancelled_trips DESC;
  
 
--- (2). 	What are the top 5 cancellation reasons, separately for drivers and riders?
- WITH ranked_reasons AS (
+-- (2). 	What are the top 5 cancellation reasons, separately for drivers and riders?  "waited too long" is merged into "too long wait" (same reason, two labels)
+ 
+WITH clean AS (
     SELECT
-        CASE WHEN cancelled_by = 'rider' 
-             THEN 'Rider' 
-             ELSE 'Driver' 
-        END                             AS cancelled_by,
+        CASE WHEN cancelled_by = 'rider' THEN 'Rider' ELSE 'Driver' END AS cancelled_by,
+        CASE WHEN LOWER(TRIM(reason)) = 'waited too long'
+             THEN 'too long wait'
+             ELSE reason
+        END AS reason
+    FROM cancellations
+),
+ranked_reasons AS (
+    SELECT
+        cancelled_by,
         reason,
-        COUNT(*)                        AS total_cancellations,
+        COUNT(*) AS total_cancellations,
         RANK() OVER (
             PARTITION BY cancelled_by
             ORDER BY COUNT(*) DESC
-        )                               AS reason_rank
-    FROM cancellations
+        ) AS reason_rank
+    FROM clean
     GROUP BY cancelled_by, reason
 )
-SELECT
-    cancelled_by,
-    reason,
-    total_cancellations,
-    reason_rank
+SELECT cancelled_by, reason, total_cancellations, reason_rank
 FROM ranked_reasons
 WHERE reason_rank <= 5
 ORDER BY cancelled_by, reason_rank;
 
+  
 
 --  (3).	Do drivers with lower ratings cancel more frequently? Compare cancellation rate by driver rating bucket.
  SELECT 
@@ -66,19 +70,29 @@ GROUP BY rating_bucket
 ORDER BY cancellation_rate_pct DESC;
 
 
--- (4.)	At what time of day do cancellations peak — are late-night cancellations higher than daytime?
-
-select
-hour(cancelled_at) as hour,
-count(cancel_id) as total_cancelled_trips,
-count(cancel_id) * 100 / (select count(*) from cancellations) as cancel_pct,
-rank() over(order by count(cancel_id) desc) as hour_rank
-
-from  cancellations
-group by hour(cancelled_at)
+ 
+-- (4a). Cancellation RATE by hour of day (cancelled trips / trips requested that hour)
+SELECT
+    HOUR(requested_at)                                   AS hour,
+    COUNT(*)                                             AS total_trips,
+    SUM(status = 'cancelled')                            AS cancelled_trips,
+    ROUND(SUM(status = 'cancelled') * 100.0 / COUNT(*), 2) AS cancel_rate_pct,
+    RANK() OVER (ORDER BY SUM(status = 'cancelled') / COUNT(*) DESC) AS hour_rank
+FROM trips
+GROUP BY HOUR(requested_at)
 ORDER BY hour_rank;
 
+-- (4b). cancellation rate by Late-night vs daytime
+SELECT
+    CASE WHEN HOUR(requested_at) BETWEEN 6 AND 17
+         THEN 'Day (6am-6pm)' ELSE 'Night (6pm-6am)' END AS period,
+    COUNT(*)                                             AS total_trips,
+    SUM(status = 'cancelled')                            AS cancelled_trips,
+    ROUND(SUM(status = 'cancelled') * 100.0 / COUNT(*), 2) AS cancel_rate_pct
+FROM trips
+GROUP BY period;
 
+ 
 
 -- (5).	Which riders have cancelled more than 3 trips — identify repeat cancellers?
 

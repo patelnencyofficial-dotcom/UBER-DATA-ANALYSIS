@@ -14,31 +14,50 @@ ORDER BY total_spend DESC
 LIMIT 10;
  
 --  (2).	Segment riders into 3 groups — low (1–5 trips), medium (6–20 trips), high (20+ trips). What % of revenue does each contribute?
-with trip_groups as (
-select 
-r.rider_id,
-t.total_fare,
-r.total_trips,
-case when r.total_trips between 11 and 30 then "MEDIUM (11-30)"
-WHEN r.total_trips > 30 then "HIGH( 40+)" ELSE "LOW( <10)" end as segment
+WITH rider_segments AS (
+    SELECT
+        rider_id,
+        COUNT(*) AS completed_trips,
+        CASE
+            WHEN COUNT(*) BETWEEN 1 AND 5 THEN 'LOW (1-5)'
+            WHEN COUNT(*) BETWEEN 6 AND 19 THEN 'MEDIUM (6-19)'
+            ELSE 'HIGH (20+)'
+        END AS segment
+    FROM trips
+    WHERE status = 'completed'
+    GROUP BY rider_id
+),
 
-from riders as r 
-inner join trips as t 
-on r. rider_id = t.rider_id 
-where t.status = "completed" )
+trip_groups AS (
+    SELECT
+        rs.rider_id,
+        rs.segment,
+        t.total_fare
+    FROM rider_segments rs
+    INNER JOIN trips t
+        ON rs.rider_id = t.rider_id
+    WHERE t.status = 'completed'
+)
 
-select 
-segment,
-count(distinct rider_id) as riders, 
-sum(total_trips) as toatl_trips,
-round(sum(total_fare),2) as total_revenue,
-round(sum(total_fare) * 100 / (select sum(total_fare) from trip_groups ),2) as pct_total_revenue
-from trip_groups
-group by segment ;
-
+SELECT
+    segment,
+    COUNT(DISTINCT rider_id) AS riders,
+    COUNT(*) AS completed_trips,
+    ROUND(SUM(total_fare), 2) AS total_revenue,
+    ROUND(
+        SUM(total_fare) * 100 /
+        (SELECT SUM(total_fare) FROM trip_groups),
+        2
+    ) AS pct_total_revenue
+FROM trip_groups
+GROUP BY segment
+ORDER BY
+    CASE segment
+        WHEN 'LOW (1-5)' THEN 1
+        WHEN 'MEDIUM (6-19)' THEN 2
+        WHEN 'HIGH (20+)' THEN 3
+    END;
  
- 
-
 --  (3) What is the distribution of rider ratings? How many riders have a rating below 4.0?
 SELECT 
     CASE
@@ -118,44 +137,43 @@ GROUP BY DATE_FORMAT(created_at, "%Y-%m");
 
 
 -- ----------------------------(5).	What is the average time gap between a rider's first trip and their second trip (early retention signal)?----------------------------
-
-
-
 WITH numbered_trips AS (
     SELECT
         rider_id,
         started_at,
         ROW_NUMBER() OVER (
-            PARTITION BY rider_id 
+            PARTITION BY rider_id
             ORDER BY started_at
-        )                           AS trip_number
+        ) AS trip_number
     FROM trips
     WHERE status = 'completed'
-    AND started_at IS NOT NULL
+      AND started_at IS NOT NULL
 ),
 first_second_trips AS (
     SELECT
         rider_id,
-        MAX(CASE WHEN trip_number = 1 
-            THEN started_at END)    AS first_trip,
-        MAX(CASE WHEN trip_number = 2 
-            THEN started_at END)    AS second_trip
+        MAX(CASE WHEN trip_number = 1 THEN started_at END) AS first_trip,
+        MAX(CASE WHEN trip_number = 2 THEN started_at END) AS second_trip
     FROM numbered_trips
     WHERE trip_number IN (1, 2)
     GROUP BY rider_id
 )
 SELECT
-    COUNT(rider_id)                             AS total_riders_analysed,
-    ROUND(AVG(TIMESTAMPDIFF(DAY, 
-          first_trip, second_trip)), 2)         AS avg_days_to_second_trip,
-    MIN(TIMESTAMPDIFF(DAY, 
-          first_trip, second_trip))             AS min_days,
-    MAX(TIMESTAMPDIFF(DAY, 
-          first_trip, second_trip))             AS max_days,
-    ROUND(STDDEV(TIMESTAMPDIFF(DAY, 
-          first_trip, second_trip)), 2)         AS stddev_days
+    COUNT(*) AS total_riders_analysed,
+    ROUND(AVG(TIMESTAMPDIFF(SECOND, first_trip, second_trip)) / 86400, 2)
+        AS avg_days_to_second_trip,
+    ROUND(MIN(TIMESTAMPDIFF(SECOND, first_trip, second_trip)) / 86400, 2)
+        AS min_days,
+    ROUND(MAX(TIMESTAMPDIFF(SECOND, first_trip, second_trip)) / 86400, 2)
+        AS max_days,
+    ROUND(STDDEV(TIMESTAMPDIFF(SECOND, first_trip, second_trip)) / 86400, 2)
+        AS stddev_days
 FROM first_second_trips
 WHERE second_trip IS NOT NULL;
+
+
+
+ 
 
 #-- (((((((((((((((((((------------------GROUP BY collapses many rows into one.
 #--                                      -CASE WHEN leaves one real value and the rest are NULLs.
@@ -175,7 +193,7 @@ round(avg(t.total_fare)) as avg_rider_spent,
 rank() over(order by avg(t.total_fare) desc) as city_rank
 from locations as l 
 join trips as t 
-on l.location_id = t.dropoff_location_id
+on l.location_id = t.pickup_location_id
 where status = "completed"
 group by city
 order by avg_rider_spent desc; 

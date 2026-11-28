@@ -9,15 +9,29 @@ where status = "success"
 group by method; 
 
 --  (2).	What is the payment failure rate per payment method? Which method fails most often?
-select 
-method,
-count(payment_id) as total_transactions,
-round(sum(amount),2) as total_amount,
-round(sum(amount) * 100 / (select sum(amount) from payments ),2) as amount_pct
-from payments 
-where status = "failed" or "refunded"
-group by method; 
- 
+
+SELECT
+    method,
+    COUNT(*) AS total_transactions,
+
+    SUM(CASE
+        WHEN status = 'failed' THEN 1
+        ELSE 0
+    END) AS failed_transactions,
+
+    ROUND(
+        SUM(CASE
+            WHEN status = 'failed' THEN 1
+            ELSE 0
+        END) * 100.0 / COUNT(*),
+        2
+    ) AS failure_rate_pct
+
+FROM payments
+GROUP BY method
+ORDER BY failure_rate_pct DESC;
+
+
 
 --  (3).	Do riders who pay by wallet take more trips on average than those who pay by cash?
 

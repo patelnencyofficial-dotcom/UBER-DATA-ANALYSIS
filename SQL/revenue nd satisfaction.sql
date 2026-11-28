@@ -32,37 +32,28 @@ HAVING COUNT(rv.review_id) >= 5       -- at least 5 reviews
 ORDER BY avg_rating ASC;
  
  
---  (3).	Is there a relationship between trip fare and review rating — do expensive trips get better reviews?
-select 
-min(total_fare/distance_km),
-max(total_fare/distance_km),
-avg (total_fare/distance_km)
-from trips;
+ 
 
+-- (3). Do expensive trips get better reviews?
 SELECT
     CASE
-        WHEN t.total_fare / t.distance_km < 5        THEN '1. Cheap (< 5/km)'
-        WHEN t.total_fare / t.distance_km < 15       THEN '2. Moderate (5–15/km)'
-        WHEN t.total_fare / t.distance_km >= 15      THEN '3. Expensive (≥ 15/km)'
-        ELSE                                               'Uncategorized'
-    END                               AS fare_bucket,
-
-    COUNT(DISTINCT t.trip_id)         AS trip_count,
-    ROUND(AVG(t.total_fare), 2)       AS avg_fare,
-    ROUND(AVG(t.distance_km), 2)      AS avg_distance_km,
-    ROUND(AVG(t.total_fare / t.distance_km), 2) AS avg_fare_per_km,
-    ROUND(AVG(r.rating), 2)           AS avg_rider_rating   -- rider → driver only
-
+        WHEN t.total_fare <= 10  THEN '1. Under $10'
+        WHEN t.total_fare <= 25  THEN '2. $10-$25'
+        WHEN t.total_fare <= 50  THEN '3. $25-$50'
+        WHEN t.total_fare <= 100 THEN '4. $50-$100'
+        ELSE                          '5. Over $100'
+    END                                                      AS fare_bucket,
+    COUNT(DISTINCT t.trip_id)                                AS reviewed_trips,
+    COUNT(r.review_id)                                       AS total_reviews,
+    ROUND(AVG(r.rating), 2)                                  AS avg_rating_all,
+    ROUND(AVG(CASE WHEN u.is_driver = 0 THEN r.rating END), 2) AS avg_rating_rider_to_driver,
+    ROUND(AVG(CASE WHEN u.is_driver = 1 THEN r.rating END), 2) AS avg_rating_driver_to_rider
 FROM trips AS t
-JOIN reviews AS r       ON t.trip_id     = r.trip_id
-JOIN users   AS reviewer ON r.reviewer_id = reviewer.user_id
-
-WHERE t.status          = 'completed'
-  AND reviewer.is_driver = 0            -- only ratings given BY riders
-
+JOIN reviews AS r ON r.trip_id = t.trip_id
+JOIN users   AS u ON u.user_id = r.reviewer_id
+WHERE t.status = 'completed'
 GROUP BY fare_bucket
 ORDER BY fare_bucket;
-
 
 
 

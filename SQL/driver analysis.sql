@@ -48,7 +48,7 @@ SELECT
         WHEN rating BETWEEN 4.0 AND 4.5 THEN '4.0 - 4.5'
         WHEN rating BETWEEN 4.5 AND 5.0 THEN '4.5 - 5.0'
     END AS rating_bucket,
-    COUNT(*) AS total_drivers,
+    COUNT(*) AS total_trips,
     ROUND(COUNT(*) * 100 / (SELECT 
                     COUNT(*)
                 FROM
